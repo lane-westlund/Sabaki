@@ -53,15 +53,14 @@ class GameGraphNode extends Component {
   }
 
   shouldComponentUpdate(
-    {type, current, fill, color, annotated, dimmed, nodeSize, gridSize},
+    {type, current, fill, ring, dimmed, nodeSize, gridSize},
     {hover},
   ) {
     return (
       type !== this.props.type ||
       current !== this.props.current ||
       fill !== this.props.fill ||
-      color !== this.props.color ||
-      annotated !== this.props.annotated ||
+      ring !== this.props.ring ||
       dimmed !== this.props.dimmed ||
       nodeSize !== this.props.nodeSize ||
       gridSize !== this.props.gridSize ||
@@ -70,20 +69,12 @@ class GameGraphNode extends Component {
   }
 
   render(
-    {
-      position: [left, top],
-      type,
-      current,
-      fill,
-      color,
-      annotated,
-      dimmed,
-      nodeSize,
-    },
+    {position: [left, top], type, current, fill, ring, dimmed, nodeSize},
     {hover},
   ) {
-    // The node outline encodes the stone color, so current and hover states
-    // are shown as a separate halo ring around the node instead.
+    // The fill shows the stone color and the outline ring shows the
+    // annotation, so current and hover states are shown as a separate halo
+    // ring around the node instead.
 
     let halo =
       (current || hover) &&
@@ -124,15 +115,9 @@ class GameGraphNode extends Component {
         return ''
       })(),
 
-      class: classNames(
-        {
-          black: color === 'B',
-          white: color === 'W',
-          annotated,
-          dimmed,
-        },
-        'node',
-      ),
+      class: classNames({annotated: ring != null, dimmed}, 'node'),
+      // Set inline so the annotation color overrides the default outline
+      style: ring != null ? {stroke: ring} : undefined,
       fill,
     })
 
@@ -385,7 +370,7 @@ class GameGraph extends Component {
           node.data.BM != null
             ? [240, 35, 17]
             : node.data.DO != null
-              ? [146, 39, 143]
+              ? [180, 70, 190]
               : node.data.IT != null
                 ? [72, 134, 213]
                 : node.data.TE != null
@@ -394,15 +379,12 @@ class GameGraph extends Component {
                     ? [255, 174, 61]
                     : null
 
-        // Annotated nodes keep their annotation color and show the stone
-        // color as an outline; plain nodes are filled with the stone color.
+        // The fill always shows the stone color; annotations are drawn as a
+        // colored ring. Rings on nodes off the current track are dimmed less
+        // than the fill so annotations there stay visible.
 
-        let annotated = annotationRGB != null
-        let fillRGB = annotated
-          ? annotationRGB
-          : color === 'B'
-            ? [85, 85, 85]
-            : [238, 238, 238]
+        let fillRGB = color === 'B' ? [85, 85, 85] : [238, 238, 238]
+        let ringOpacity = onCurrentTrack ? 1 : 0.75
 
         let left = x * gridSize
         let top = y * gridSize
@@ -423,8 +405,10 @@ class GameGraph extends Component {
                     : 'circle', // Normal node
             current: isCurrentNode,
             fill: `rgb(${fillRGB.map((x) => x * opacity).join(',')})`,
-            color,
-            annotated,
+            ring:
+              annotationRGB != null
+                ? `rgb(${annotationRGB.map((x) => x * ringOpacity).join(',')})`
+                : null,
             dimmed: !onCurrentTrack,
             nodeSize: nodeSize + 1,
             gridSize,

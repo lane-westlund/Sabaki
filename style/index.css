@@ -544,15 +544,10 @@ header {
     stroke: #111;
     stroke-width: 1px;
   }
-  #graph svg .node.annotated.white {
-    stroke: #eee;
+  #graph svg .node.annotated {
     stroke-width: 2px;
   }
-  #graph svg .node.annotated.black {
-    stroke: #555;
-    stroke-width: 2px;
-  }
-  #graph svg .node.dimmed {
+  #graph svg .node.dimmed:not(.annotated) {
     stroke-opacity: .5;
   }
   #graph svg .halo {
