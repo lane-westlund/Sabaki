@@ -111,4 +111,38 @@ test.describe('Engine Analysis Integration', () => {
       await detachAndWait(page, [syncerId])
     }
   })
+
+  test('toggling analysis attaches the configured analysis engine', async ({
+    page,
+  }) => {
+    await loadSgfAndWait(page, SGF)
+
+    await page.evaluate(
+      async ([path, args]) => {
+        let {setting} = window.sabaki
+
+        await setting.set('engines.list', [{name: 'ReplayEngine', path, args}])
+        await setting.set('engines.analyzer', 'ReplayEngine')
+        await window.__sabaki.toggleAnalysis()
+      },
+      [
+        process.execPath,
+        `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --analyze-command kata-analyze`,
+      ],
+    )
+
+    try {
+      await page.waitForFunction(
+        () => window.__sabaki.state.analyzingEngineSyncerId != null,
+        {timeout: 15000},
+      )
+    } finally {
+      await detachAndWait(
+        page,
+        await page.evaluate(() =>
+          window.__sabaki.state.attachedEngineSyncers.map((x) => x.id),
+        ),
+      )
+    }
+  })
 })

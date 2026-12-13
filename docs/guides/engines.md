@@ -14,7 +14,9 @@ Sabaki can set up KataGo for you in _Preferences → KataGo_:
 1. Download a program (or choose your own KataGo, e.g. installed with
    `brew install katago` on macOS) and the networks you want. The human-like
    network is needed for human-like opponents.
-2. Pick the network of the analysis engine. It is used for all games.
+2. In the _Engines_ tab, pick the analysis engine: KataGo with one of its
+   networks, or another engine of your list. _Toggle Analysis_ and games against
+   KataGo use it.
 3. In the _Engines_ tab, press _Add KataGo_ and choose a human-like opponent of
    a given rank or era, or a full strength one.
 

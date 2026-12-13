@@ -1994,37 +1994,63 @@ class Sabaki extends EventEmitter {
       attachedEngineSyncers: [...attachedEngineSyncers, ...attaching],
     }))
 
-    if (attaching.some((syncer) => isKataGoOpponent(syncer.engine))) {
-      this.attachKataGoAnalyzer()
+    if (
+      attaching.some((syncer) => isKataGoOpponent(syncer.engine)) &&
+      this.state.analyzingEngineSyncerId == null
+    ) {
+      this.attachAnalyzer()
     }
 
     return attaching
   }
 
-  // Games against a KataGo opponent are analyzed by the strong KataGo, unless
-  // another analyzer has been chosen already.
-  async attachKataGoAnalyzer() {
-    if (this.state.analyzingEngineSyncerId != null) return
+  // The analysis engine picked in the preferences: an engine of the list, or
+  // else the strong KataGo. Null if there's neither.
+  getConfiguredAnalyzer() {
+    let name = setting.get('engines.analyzer')
+    let engine = setting
+      .get('engines.list')
+      .find((x) => x.name === name && !isWeakEngine(x))
+    if (engine == null) return getAnalysisEngine()
 
+    engine = updateEngine(engine)
+
+    // A KataGo entry analyzes in its own process, apart from any opponent
+    return engine.katago == null
+      ? engine
+      : {...engine, katago: {...engine.katago, role: 'analysis'}}
+  }
+
+  // Starts analysis with the configured analysis engine, attaching it first if
+  // needed.
+  async attachAnalyzer() {
     let t = i18n.context('sabaki.engine')
-    let engine = getAnalysisEngine()
+    let engine = this.getConfiguredAnalyzer()
 
     if (engine == null) {
       await dialog.showMessageBox(
-        t('Please set up the KataGo analysis engine in the preferences.'),
+        t('Please choose an analysis engine in the Engines preferences.'),
         'warning',
       )
       return
     }
 
-    let syncer = this.state.attachedEngineSyncers.find(
-      (syncer) => syncer.engine.katago?.role === 'analysis',
-    )
+    let matches = (syncer) =>
+      syncer.engine.path === engine.path &&
+      syncer.engine.args === engine.args &&
+      syncer.engine.katago?.role === engine.katago?.role
+    let syncer = this.state.attachedEngineSyncers.find(matches)
 
-    if (syncer != null && syncer.engine.args !== engine.args) {
-      await this.detachEngines([syncer.id])
-      syncer = null
+    // Analysis engines which have been replaced
+    let outdated = this.state.attachedEngineSyncers.filter(
+      (x) => x.engine.katago?.role === 'analysis' && x !== syncer,
+    )
+    if (outdated.length > 0) {
+      await this.detachEngines(outdated.map((x) => x.id))
     }
+
+    if (syncer == null) [syncer] = this.attachEngines([engine])
+    else if (syncer.suspended) syncer.start()
 
     let start = () => {
       if (this.state.analyzingEngineSyncerId == null) {
@@ -2032,11 +2058,56 @@ class Sabaki extends EventEmitter {
       }
     }
 
-    if (syncer == null) [syncer] = this.attachEngines([engine])
-
     // Its commands are only known once the engine has answered
     if (syncer.commands.length === 0) syncer.once('ready', start)
     else start()
+  }
+
+  async toggleAnalysis() {
+    if (this.state.analyzingEngineSyncerId != null) {
+      this.stopAnalysis()
+      return
+    }
+
+    // Prefer the engine which analyzed last, then the configured one, then any
+    // attached engine which can
+    let syncerId = this.lastAnalyzingEngineSyncerId
+
+    if (syncerId == null && this.getConfiguredAnalyzer() != null) {
+      await this.attachAnalyzer()
+      return
+    }
+
+    if (syncerId == null) {
+      syncerId = this.state.attachedEngineSyncers.find(
+        (syncer) =>
+          !isWeakEngine(syncer.engine) &&
+          setting
+            .get('engines.analyze_commands')
+            .some((x) => syncer.commands.includes(x)),
+      )?.id
+    }
+
+    if (syncerId == null) {
+      let t = i18n.context('sabaki.engine')
+      await dialog.showMessageBox(
+        t('None of the attached engines support analysis.'),
+        'info',
+      )
+      return
+    }
+
+    await this.startAnalysis(syncerId)
+  }
+
+  // Another analysis engine has been picked in the preferences
+  async changeAnalyzer() {
+    this.lastAnalyzingEngineSyncerId = null
+
+    if (this.state.analyzingEngineSyncerId != null) {
+      this.stopAnalysis()
+      await this.attachAnalyzer()
+    }
   }
 
   // Holds a KataGo opponent's reply until the analyzer has had a look at the

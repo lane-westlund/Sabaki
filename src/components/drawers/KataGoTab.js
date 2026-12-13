@@ -392,16 +392,6 @@ export default class KataGoTab extends Component {
     ]
   }
 
-  renderSelect(name, value, options, onChange) {
-    return h(
-      'select',
-      {name, value, onChange},
-      options.map(([key, text]) =>
-        h('option', {value: key, selected: key === value}, text),
-      ),
-    )
-  }
-
   render() {
     let root = katago.getRoot()
     let networks = store.getInstalledNetworks(root)
@@ -434,17 +424,6 @@ export default class KataGoTab extends Component {
           [...fixedNetworks, strongest, human]
             .filter((x) => x != null)
             .map((x) => this.renderNetwork(x, networks)),
-        ),
-        h(
-          'div',
-          {class: 'analysis'},
-          h('h3', {}, t('Analysis engine (used for all games)')),
-          this.renderSelect(
-            'katago.analysis_network',
-            setting.get('katago.analysis_network'),
-            mainNetworks.map((x) => [x, getNetworkLabel(x)]),
-            this.handleSettingSelect,
-          ),
         ),
       ),
     )

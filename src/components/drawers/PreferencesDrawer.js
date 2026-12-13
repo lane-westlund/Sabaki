@@ -19,6 +19,7 @@ import * as gtplogger from '../../modules/gtplogger.js'
 import Drawer from './Drawer.js'
 import KataGoTab from './KataGoTab.js'
 import KataGoEngineItem from './KataGoEngineItem.js'
+import AnalyzerSelect from './AnalyzerSelect.js'
 import * as katagoApp from '../../modules/katago/index.js'
 import {defaultChoices, getDefaultName} from '../../modules/katago/engines.js'
 
@@ -810,6 +811,7 @@ class EnginesTab extends Component {
           }),
         ),
       ),
+      h(AnalyzerSelect, {engines}),
       h(
         'div',
         {class: 'engines-list'},

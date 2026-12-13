@@ -9,7 +9,6 @@ const {app} = isRenderer
 const i18n = require('./i18n')
 const sabaki = isRenderer ? require('./modules/sabaki').default : null
 const dialog = isRenderer ? require('./modules/dialog') : null
-const katagoEngines = isRenderer ? require('./modules/katago/engines') : null
 const setting = isRenderer
   ? {
       get: (key) => window.sabaki.setting.get(key),
@@ -498,36 +497,7 @@ exports.get = function (props = {}) {
         {
           label: i18n.t('menu.engines', 'Toggle &Analysis'),
           accelerator: 'F4',
-          click: () => {
-            let syncerId =
-              sabaki.lastAnalyzingEngineSyncerId ||
-              sabaki.state.attachedEngineSyncers
-                .filter(
-                  (syncer) =>
-                    !katagoEngines.isWeakEngine(syncer.engine) &&
-                    syncer.commands.some((x) =>
-                      setting.get('engines.analyze_commands').includes(x),
-                    ),
-                )
-                .map((syncer) => syncer.id)[0]
-
-            if (syncerId == null) {
-              dialog.showMessageBox(
-                i18n.t(
-                  'menu.engines',
-                  'None of the attached engines support analysis.',
-                ),
-                'info',
-              )
-              return
-            }
-
-            if (sabaki.state.analyzingEngineSyncerId == null) {
-              sabaki.startAnalysis(syncerId)
-            } else {
-              sabaki.stopAnalysis()
-            }
-          },
+          click: () => sabaki.toggleAnalysis(),
         },
         {
           label: !engineGameOngoing

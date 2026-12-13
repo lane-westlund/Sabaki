@@ -57,7 +57,9 @@ export function getOverrides(program) {
 // The engine that does all analysis, or null if KataGo isn't set up.
 export function getAnalysisEngine() {
   let program = getSelectedProgram()
-  let file = setting.get('katago.analysis_network')
+  let file =
+    setting.get('katago.analysis_network') ??
+    store.getInstalledNetworks(getRoot()).find((x) => !isHumanNetwork(x))
   if (program == null || file == null) return null
 
   let network = store.getNetworkPath(getRoot(), file)

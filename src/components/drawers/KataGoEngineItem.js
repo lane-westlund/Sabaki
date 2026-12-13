@@ -158,7 +158,7 @@ export default class KataGoEngineItem extends Component {
               {},
               h('label', {}, t('Network')),
               this.renderSelect('network', [
-                ['', t('Same as analysis engine')],
+                ['', t('Same as KataGo analysis')],
                 ...networks.map((x) => [x, getNetworkLabel(x)]),
               ]),
             ),

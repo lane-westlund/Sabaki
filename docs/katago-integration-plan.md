@@ -211,3 +211,9 @@ New game player menu, can't be set as Black/White, and engine games skip it.
 2026-12-13: second screenshot feedback applied: buttons now sit right after a
 fixed-width (23em) text column in both grids, with divider lines between the
 sections and more compact rows. Awaiting the user's review.
+
+2026-12-13: the analysis engine picker moved from the KataGo tab to the Engines
+tab (`AnalyzerSelect.js`, setting `engines.analyzer`; null means the strong
+KataGo). It also lists other full strength engines. Toggle Analysis attaches the
+picked engine (`sabaki.toggleAnalysis`). The work up to then is commit
+`46fe1792`.
