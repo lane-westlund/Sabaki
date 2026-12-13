@@ -196,7 +196,10 @@ export default class EngineSyncer extends EventEmitter {
     let stop = () => {
       clearTimeout(timeout)
       // Another command has ended the analysis already
-      if (this._lastCommand === command) this.sendAbort()
+      if (this._lastCommand !== command) return
+
+      this.sendAbort()
+      this.emit('analysis-limit')
     }
 
     if (type === 'time') {

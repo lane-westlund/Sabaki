@@ -29,6 +29,10 @@ export default class MainMenu extends Component {
 
             dialog.closeInputBox()
             item.click()
+
+            // Electron has moved the radio mark already, which may not be what
+            // happened
+            if (item.type === 'radio') setTimeout(this.buildMenu)
           }
 
           ipcRenderer.on(`menu-click-${item.id}`, this.listeners[item.id])

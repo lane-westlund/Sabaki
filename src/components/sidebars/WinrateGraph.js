@@ -96,10 +96,12 @@ export default class WinrateGraph extends Component {
       lastPlayer !== this.props.lastPlayer ||
       width !== this.props.width ||
       currentIndex !== this.props.currentIndex ||
-      data[currentIndex] !== this.props.data[currentIndex] ||
-      // Without this, toggling the metric while data[currentIndex] is equal
-      // across metrics (e.g. null at an unanalysed node) skips the re-render and
-      // the whole curve never switches.
+      // Any position may change, not just the one shown: full game analysis
+      // works through them all
+      data.length !== this.props.data.length ||
+      data.some((x, i) => !Object.is(x, this.props.data[i])) ||
+      // Without this, toggling the metric while the values are equal across
+      // metrics (e.g. none at all) skips the re-render.
       analysisType !== this.props.analysisType ||
       invert !== this.state.invert
     )

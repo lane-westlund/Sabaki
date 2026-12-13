@@ -148,4 +148,26 @@ test.describe('Analysis Graph', () => {
     // be driven by the analysisType change, not the current value.
     expect(scoreLeadPath).not.toBe(winratePath)
   })
+
+  test('updates the data line when another node is analysed', async ({
+    page,
+  }) => {
+    await goToStep(page, 1)
+    const before = await dataLinePath(page)
+
+    // As full game analysis does: write to a node other than the current one
+    await page.evaluate(() => {
+      const s = window.__sabaki
+      const tree = s.state.gameTrees[s.state.gameIndex]
+      const nodes = [...tree.listNodesVertically(tree.root.id, 1, {})]
+      const newTree = tree.mutate((draft) => {
+        draft.updateProperty(nodes[4].id, 'SBKV', ['90'])
+      })
+
+      s.setCurrentTreePosition(newTree, s.state.treePosition)
+    })
+    await waitForRender(page)
+
+    expect(await dataLinePath(page)).not.toBe(before)
+  })
 })

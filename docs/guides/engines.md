@@ -13,6 +13,12 @@ Analysis of a position goes on until you leave it. To save processor time, set
 _Limit analysis by_ in the _Engines_ preferences to a time or a number of
 visits.
 
+## Full game analysis
+
+_Engines → Analysis_ offers _Off_, _Single Move_ (the position shown) and _Full
+Game_, which analyzes the main line from start to end and needs an analysis
+limit. The position you are looking at is taken next if it hasn't been done.
+
 ## KataGo
 
 Sabaki can set up KataGo for you in _Preferences → KataGo_:

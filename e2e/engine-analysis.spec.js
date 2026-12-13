@@ -184,4 +184,91 @@ test.describe('Engine Analysis Integration', () => {
       await detachAndWait(page, [syncerId])
     }
   })
+
+  test('full game analysis covers the main line and then stops', async ({
+    page,
+  }) => {
+    await loadSgfAndWait(page, SGF)
+
+    await page.evaluate(
+      async ([path, args]) => {
+        let {setting} = window.sabaki
+
+        await setting.set('engines.list', [{name: 'ReplayEngine', path, args}])
+        await setting.set('engines.analyzer', 'ReplayEngine')
+      },
+      [
+        process.execPath,
+        `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --analyze-command kata-analyze`,
+      ],
+    )
+
+    // Without a limit it refuses to start
+    await page.evaluate(() => window.__sabaki.setAnalysisMode('full'))
+    expect(
+      await page.evaluate(() => [
+        window.__sabaki.state.fullGameAnalysis,
+        window.__sabaki.state.analyzingEngineSyncerId,
+      ]),
+    ).toEqual([null, null])
+
+    try {
+      // The position shown is taken before the rest, which follow in order
+      let order = await page.evaluate(async () => {
+        let s = window.__sabaki
+        await window.sabaki.setting.set('engines.analysis_limit', 'visits')
+        await window.sabaki.setting.set('engines.analysis_max_visits', 1)
+        s.goToEnd()
+
+        let tree = s.state.gameTrees[s.state.gameIndex]
+        let ids = [...tree.listNodesVertically(tree.root.id, 1, {})].map(
+          (x) => x.id,
+        )
+        let order = []
+        let analyze = s.analyzeUntilLimit
+
+        s.analyzeUntilLimit = (syncer, id) => {
+          order.push(ids.indexOf(id))
+          return analyze.call(s, syncer, id)
+        }
+
+        try {
+          await s.setAnalysisMode('full')
+        } finally {
+          s.analyzeUntilLimit = analyze
+        }
+
+        return order
+      })
+
+      expect(order[0]).toBe(order.length - 1)
+      expect(order.slice(1)).toEqual([...Array(order.length - 1).keys()])
+
+      let {total, analyzed, analyzer} = await page.evaluate(() => {
+        let s = window.__sabaki
+        let tree = s.state.gameTrees[s.state.gameIndex]
+        let nodes = [...tree.listNodesVertically(tree.root.id, 1, {})]
+
+        return {
+          total: nodes.length,
+          analyzed: nodes.filter((x) => x.data.SBKV != null).length,
+          analyzer: s.state.analyzingEngineSyncerId,
+        }
+      })
+
+      expect(total).toBeGreaterThan(1)
+      expect(analyzed).toBe(total)
+      expect(analyzer).toBeNull()
+    } finally {
+      await page.evaluate(() =>
+        window.sabaki.setting.set('engines.analysis_limit', 'none'),
+      )
+      await detachAndWait(
+        page,
+        await page.evaluate(() =>
+          window.__sabaki.state.attachedEngineSyncers.map((x) => x.id),
+        ),
+      )
+    }
+  })
 })

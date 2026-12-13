@@ -46,8 +46,11 @@ export default class AnalyzerSelect extends Component {
       setting.set(name, value)
       this.forceUpdate()
 
-      // Analyze the current position again under the new limit
-      if (sabaki.state.analyzingEngineSyncerId != null) {
+      if (sabaki.state.fullGameAnalysis != null) {
+        // Which can't go on without a limit
+        if (value === 'none') sabaki.stopAnalysis()
+      } else if (sabaki.state.analyzingEngineSyncerId != null) {
+        // Analyze the current position again under the new limit
         sabaki.analyzeMove(sabaki.state.treePosition)
       }
     }

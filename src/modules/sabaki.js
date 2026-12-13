@@ -104,6 +104,7 @@ class Sabaki extends EventEmitter {
       engines: null,
       attachedEngineSyncers: [],
       analyzingEngineSyncerId: null,
+      fullGameAnalysis: null,
       blackEngineSyncerId: null,
       whiteEngineSyncerId: null,
       engineGameOngoing: null,
@@ -1583,6 +1584,7 @@ class Sabaki extends EventEmitter {
     if (
       syncer != null &&
       navigated &&
+      this.state.fullGameAnalysis == null &&
       (this.state.engineGameOngoing == null ||
         ![
           this.state.blackEngineSyncerId,
@@ -2052,23 +2054,139 @@ class Sabaki extends EventEmitter {
     if (syncer == null) [syncer] = this.attachEngines([engine])
     else if (syncer.suspended) syncer.start()
 
-    let start = () => {
+    let start = async () => {
       if (this.state.analyzingEngineSyncerId == null) {
-        this.startAnalysis(syncer.id)
+        await this.startAnalysis(syncer.id)
       }
     }
 
     // Its commands are only known once the engine has answered
-    if (syncer.commands.length === 0) syncer.once('ready', start)
-    else start()
+    if (syncer.commands.length > 0) return await start()
+
+    await new Promise((resolve) => {
+      syncer.once('ready', () => start().then(resolve))
+      syncer.controller.once('stopped', resolve)
+    })
   }
 
   async toggleAnalysis() {
-    if (this.state.analyzingEngineSyncerId != null) {
+    if (this.state.analyzingEngineSyncerId != null) this.stopAnalysis()
+    else await this.startSingleAnalysis()
+  }
+
+  // `off`, `single` (the position shown) or `full` (the whole main line).
+  // Choosing `single` again turns it off.
+  async setAnalysisMode(mode) {
+    if (mode === 'off') {
       this.stopAnalysis()
+    } else if (mode === 'full') {
+      await this.startFullGameAnalysis()
+    } else if (this.state.fullGameAnalysis != null) {
+      this.setState({fullGameAnalysis: null})
+      this.cancelAnalysisWait?.()
+      await this.analyzeMove(this.state.treePosition)
+    } else {
+      await this.toggleAnalysis()
+    }
+  }
+
+  async startFullGameAnalysis() {
+    if (this.state.fullGameAnalysis != null) return
+
+    let t = i18n.context('sabaki.engine')
+
+    if (setting.get('engines.analysis_limit') === 'none') {
+      await dialog.showMessageBox(
+        t(
+          'Full game analysis needs a limit. Set “Limit analysis by” in the Engines preferences.',
+        ),
+        'warning',
+      )
       return
     }
 
+    let id = uuid()
+    let isRunning = () => this.state.fullGameAnalysis === id
+
+    clearTimeout(this.continuousAnalysisId)
+    this.setState({fullGameAnalysis: id})
+
+    try {
+      if (this.state.analyzingEngineSyncerId == null) {
+        await this.startSingleAnalysis()
+      }
+
+      let syncer = this.inferredState.analyzingEngineSyncer
+      if (syncer == null) return
+
+      let tree = this.inferredState.gameTree
+      // The main line, in order
+      let pending = new Set(
+        [...tree.listNodesVertically(tree.root.id, 1, {})].map((x) => x.id),
+      )
+
+      while (pending.size > 0) {
+        // Stopped, or another game has been opened
+        if (
+          !isRunning() ||
+          this.state.analyzingEngineSyncerId !== syncer.id ||
+          this.inferredState.gameTree.root.id !== tree.root.id
+        )
+          return
+
+        // The position being looked at comes first
+        let {treePosition} = this.state
+        let next = pending.has(treePosition)
+          ? treePosition
+          : pending.values().next().value
+
+        pending.delete(next)
+        if (!(await this.analyzeUntilLimit(syncer, next))) return
+      }
+    } finally {
+      if (isRunning()) this.stopAnalysis()
+    }
+  }
+
+  // Resolves to true once the analysis of a position has reached the limit, or
+  // false if it couldn't be carried out.
+  analyzeUntilLimit(syncer, treePosition) {
+    return new Promise(async (resolve) => {
+      let timeout = null
+      let done = (success) => {
+        clearTimeout(timeout)
+        syncer.removeListener('analysis-limit', handleLimit)
+        syncer.removeListener('analysis-update', restartTimeout)
+        syncer.controller.removeListener('stopped', handleStop)
+        this.cancelAnalysisWait = null
+        resolve(success)
+      }
+      let handleLimit = () => {
+        if (syncer.treePosition === treePosition) done(true)
+      }
+      let handleStop = () => done(false)
+      // An engine with nothing more to report never reaches its limit
+      let restartTimeout = () => {
+        let seconds =
+          setting.get('engines.analysis_limit') === 'time'
+            ? setting.get('engines.analysis_max_time')
+            : 0
+
+        clearTimeout(timeout)
+        timeout = setTimeout(() => done(true), (seconds + 30) * 1000)
+      }
+
+      syncer.on('analysis-limit', handleLimit)
+      syncer.on('analysis-update', restartTimeout)
+      syncer.controller.on('stopped', handleStop)
+      this.cancelAnalysisWait = () => done(false)
+      restartTimeout()
+
+      if (!(await this.analyzeMove(treePosition))) done(false)
+    })
+  }
+
+  async startSingleAnalysis() {
     // Prefer the engine which analyzed last, then the configured one, then any
     // attached engine which can
     let syncerId = this.lastAnalyzingEngineSyncerId
@@ -2119,7 +2237,8 @@ class Sabaki extends EventEmitter {
       !isKataGoOpponent(syncer.engine) ||
       analyzer == null ||
       analyzer.id === syncer.id ||
-      analyzer.suspended
+      analyzer.suspended ||
+      this.state.fullGameAnalysis != null
     )
       return
 
@@ -2426,7 +2545,11 @@ class Sabaki extends EventEmitter {
         name: commandName,
         args: [color, interval],
       })
-    } catch (err) {}
+    } catch (err) {
+      return false
+    }
+
+    return true
   }
 
   async startAnalysis(syncerId) {
@@ -2463,9 +2586,10 @@ class Sabaki extends EventEmitter {
     this.setState({analyzingEngineSyncerId: syncerId})
 
     if (
-      !this.state.engineGameOngoing ||
-      (this.state.blackEngineSyncerId !== syncerId &&
-        this.state.whiteEngineSyncerId !== syncerId)
+      this.state.fullGameAnalysis == null &&
+      (!this.state.engineGameOngoing ||
+        (this.state.blackEngineSyncerId !== syncerId &&
+          this.state.whiteEngineSyncerId !== syncerId))
     ) {
       this.analyzeMove(this.state.treePosition)
     }
@@ -2482,7 +2606,10 @@ class Sabaki extends EventEmitter {
       analysis: null,
       analysisTreePosition: null,
       analyzingEngineSyncerId: null,
+      fullGameAnalysis: null,
     })
+
+    this.cancelAnalysisWait?.()
   }
 
   // Find Methods

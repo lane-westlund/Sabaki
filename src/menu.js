@@ -44,6 +44,7 @@ exports.get = function (props = {}) {
     showCommentBox,
     showLeftSidebar,
     engineGameOngoing,
+    analysisMode,
   } = props
 
   let data = [
@@ -495,9 +496,28 @@ exports.get = function (props = {}) {
         },
         {type: 'separator'},
         {
-          label: i18n.t('menu.engines', 'Toggle &Analysis'),
-          accelerator: 'F4',
-          click: () => sabaki.toggleAnalysis(),
+          label: i18n.t('menu.engines', '&Analysis'),
+          submenu: [
+            {
+              label: i18n.t('menu.engines', '&Off'),
+              type: 'radio',
+              checked: analysisMode !== 'single' && analysisMode !== 'full',
+              click: () => sabaki.setAnalysisMode('off'),
+            },
+            {
+              label: i18n.t('menu.engines', '&Single Move'),
+              type: 'radio',
+              checked: analysisMode === 'single',
+              accelerator: 'F4',
+              click: () => sabaki.setAnalysisMode('single'),
+            },
+            {
+              label: i18n.t('menu.engines', '&Full Game'),
+              type: 'radio',
+              checked: analysisMode === 'full',
+              click: () => sabaki.setAnalysisMode('full'),
+            },
+          ],
         },
         {
           label: !engineGameOngoing

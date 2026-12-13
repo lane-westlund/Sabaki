@@ -373,6 +373,12 @@ class App extends Component {
         showCommentBox: state.showCommentBox,
         showLeftSidebar: state.showLeftSidebar,
         engineGameOngoing: state.engineGameOngoing,
+        analysisMode:
+          state.fullGameAnalysis != null
+            ? 'full'
+            : state.analyzingEngineSyncerId != null
+              ? 'single'
+              : 'off',
       }),
 
       h(TripleSplitContainer, {
