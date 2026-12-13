@@ -194,11 +194,37 @@ export default class InfoDrawer extends Component {
           ? this.state[nameKey] == null
           : this.state[nameKey] === this.state.syncerEngines[index].engine.name
 
+      let selected = this.state.syncerEngines[index]
+
+      // Every configured engine, using the attached one where there is one,
+      // followed by attached engines that aren't in the list. The KataGo
+      // analyzer isn't a player.
+      let unlisted = [...attachedEngineSyncers]
+      let choices = engines.map((engine) => {
+        let i = unlisted.findIndex(
+          (syncer) => syncer.engine.name === engine.name,
+        )
+        if (i < 0) return {engine}
+
+        let [syncer] = unlisted.splice(i, 1)
+        return {syncer, engine: syncer.engine}
+      })
+
+      choices.push(
+        ...unlisted
+          .filter(
+            (syncer) =>
+              syncer.engine.katago?.role !== 'analysis' ||
+              selected?.syncer === syncer,
+          )
+          .map((syncer) => ({syncer, engine: syncer.engine})),
+      )
+
       let template = [
         {
           label: t('Manual'),
           type: 'checkbox',
-          checked: this.state.syncerEngines[index] == null,
+          checked: selected == null,
           click: () => {
             this.setState((state) => ({
               syncerEngines: Object.assign(state.syncerEngines, {
@@ -208,42 +234,25 @@ export default class InfoDrawer extends Component {
             }))
           },
         },
-        {type: 'separator'},
-        ...attachedEngineSyncers.map((syncer) => ({
-          label: syncer.engine.name || t('(Unnamed Engine)'),
+        choices.length > 0 && {type: 'separator'},
+        ...choices.map(({syncer, engine}) => ({
+          label: engine.name || t('(Unnamed Engine)'),
           type: 'checkbox',
           checked:
-            this.state.syncerEngines[index] != null &&
-            this.state.syncerEngines[index].syncer === syncer,
+            selected != null &&
+            (syncer != null
+              ? selected.syncer === syncer
+              : selected.syncer == null && selected.engine === engine),
           click: () => {
             this.setState((state) => ({
               syncerEngines: Object.assign(state.syncerEngines, {
-                [index]: {syncer, engine: syncer.engine},
+                [index]: {syncer, engine},
               }),
-              [nameKey]: autoName ? syncer.engine.name : state[nameKey],
+              [nameKey]: autoName ? engine.name : state[nameKey],
             }))
           },
         })),
-        attachedEngineSyncers.length > 0 && {type: 'separator'},
-        {
-          label: t('Attach Engine'),
-          submenu: engines.map((engine) => ({
-            label: engine.name || t('(Unnamed Engine)'),
-            type: 'checkbox',
-            checked:
-              this.state.syncerEngines[index] != null &&
-              this.state.syncerEngines[index].syncer == null &&
-              this.state.syncerEngines[index].engine === engine,
-            click: () => {
-              this.setState((state) => ({
-                syncerEngines: Object.assign(state.syncerEngines, {
-                  [index]: {engine},
-                }),
-                [nameKey]: autoName ? engine.name : state[nameKey],
-              }))
-            },
-          })),
-        },
+        {type: 'separator'},
         {
           label: t('Manage Engines…'),
           click: () => {

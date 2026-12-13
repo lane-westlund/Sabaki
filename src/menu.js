@@ -9,6 +9,7 @@ const {app} = isRenderer
 const i18n = require('./i18n')
 const sabaki = isRenderer ? require('./modules/sabaki').default : null
 const dialog = isRenderer ? require('./modules/dialog') : null
+const katagoEngines = isRenderer ? require('./modules/katago/engines') : null
 const setting = isRenderer
   ? {
       get: (key) => window.sabaki.setting.get(key),
@@ -501,10 +502,12 @@ exports.get = function (props = {}) {
             let syncerId =
               sabaki.lastAnalyzingEngineSyncerId ||
               sabaki.state.attachedEngineSyncers
-                .filter((syncer) =>
-                  syncer.commands.some((x) =>
-                    setting.get('engines.analyze_commands').includes(x),
-                  ),
+                .filter(
+                  (syncer) =>
+                    !katagoEngines.isWeakEngine(syncer.engine) &&
+                    syncer.commands.some((x) =>
+                      setting.get('engines.analyze_commands').includes(x),
+                    ),
                 )
                 .map((syncer) => syncer.id)[0]
 

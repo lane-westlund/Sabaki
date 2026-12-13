@@ -12,6 +12,8 @@ import sgf from '@sabaki/sgf'
 
 import i18n from '../i18n.js'
 import EngineSyncer from './enginesyncer.js'
+import {isKataGoOpponent, isWeakEngine} from './katago/engines.js'
+import {getAnalysisEngine, updateEngine} from './katago/index.js'
 import * as dialog from './dialog.js'
 import * as fileformats from './fileformats/index.js'
 import * as gametree from './gametree.js'
@@ -1880,7 +1882,7 @@ class Sabaki extends EventEmitter {
     }
 
     for (let engine of engines) {
-      engine = {...engine, name: getEngineName(engine.name)}
+      engine = updateEngine({...engine, name: getEngineName(engine.name)})
 
       let syncer = new EngineSyncer(engine)
 
@@ -1992,7 +1994,84 @@ class Sabaki extends EventEmitter {
       attachedEngineSyncers: [...attachedEngineSyncers, ...attaching],
     }))
 
+    if (attaching.some((syncer) => isKataGoOpponent(syncer.engine))) {
+      this.attachKataGoAnalyzer()
+    }
+
     return attaching
+  }
+
+  // Games against a KataGo opponent are analyzed by the strong KataGo, unless
+  // another analyzer has been chosen already.
+  async attachKataGoAnalyzer() {
+    if (this.state.analyzingEngineSyncerId != null) return
+
+    let t = i18n.context('sabaki.engine')
+    let engine = getAnalysisEngine()
+
+    if (engine == null) {
+      await dialog.showMessageBox(
+        t('Please set up the KataGo analysis engine in the preferences.'),
+        'warning',
+      )
+      return
+    }
+
+    let syncer = this.state.attachedEngineSyncers.find(
+      (syncer) => syncer.engine.katago?.role === 'analysis',
+    )
+
+    if (syncer != null && syncer.engine.args !== engine.args) {
+      await this.detachEngines([syncer.id])
+      syncer = null
+    }
+
+    let start = () => {
+      if (this.state.analyzingEngineSyncerId == null) {
+        this.startAnalysis(syncer.id)
+      }
+    }
+
+    if (syncer == null) [syncer] = this.attachEngines([engine])
+
+    // Its commands are only known once the engine has answered
+    if (syncer.commands.length === 0) syncer.once('ready', start)
+    else start()
+  }
+
+  // Holds a KataGo opponent's reply until the analyzer has had a look at the
+  // position, since a quick reply would leave a gap in the analysis.
+  async waitForAnalysis(syncer, treePosition) {
+    let analyzer = this.inferredState.analyzingEngineSyncer
+
+    if (
+      !isKataGoOpponent(syncer.engine) ||
+      analyzer == null ||
+      analyzer.id === syncer.id ||
+      analyzer.suspended
+    )
+      return
+
+    clearTimeout(this.continuousAnalysisId)
+    await this.analyzeMove(treePosition)
+
+    await new Promise((resolve) => {
+      let done = () => {
+        clearTimeout(timeout)
+        analyzer.removeListener('analysis-update', check)
+        resolve()
+      }
+      let check = () => {
+        let {analysis} = analyzer
+        if (analysis == null || analyzer.treePosition !== treePosition) return
+
+        let visits = analysis.variations.reduce((sum, x) => sum + x.visits, 0)
+        if (visits >= setting.get('katago.reply_min_visits')) done()
+      }
+      let timeout = setTimeout(done, setting.get('katago.reply_max_wait'))
+
+      analyzer.on('analysis-update', check)
+    })
   }
 
   async detachEngines(syncerIds) {
@@ -2055,6 +2134,8 @@ class Sabaki extends EventEmitter {
       (syncer) => syncer.id === syncerId,
     )
     if (syncer == null) return
+
+    await this.waitForAnalysis(syncer, treePosition)
 
     let synced = await this.syncEngine(syncerId, treePosition)
     if (!synced) return
@@ -2169,7 +2250,11 @@ class Sabaki extends EventEmitter {
   async startEngineGame(treePosition) {
     let t = i18n.context('sabaki.engine')
     let {engineGameOngoing, attachedEngineSyncers} = this.state
-    let engineCount = attachedEngineSyncers.length
+    // The KataGo analyzer doesn't play
+    let players = attachedEngineSyncers.filter(
+      (syncer) => syncer.engine.katago?.role !== 'analysis',
+    )
+    let engineCount = players.length
     if (engineGameOngoing != null) return
 
     if (engineCount === 0) {
@@ -2183,11 +2268,11 @@ class Sabaki extends EventEmitter {
       this.setState((state) => ({
         blackEngineSyncerId:
           state.blackEngineSyncerId == null
-            ? state.attachedEngineSyncers[0].id
+            ? players[0].id
             : state.blackEngineSyncerId,
         whiteEngineSyncerId:
           state.whiteEngineSyncerId == null
-            ? state.attachedEngineSyncers[1 % engineCount].id
+            ? players[1 % engineCount].id
             : state.whiteEngineSyncerId,
       }))
     }
@@ -2282,6 +2367,14 @@ class Sabaki extends EventEmitter {
     )
 
     if (syncer == null) return
+
+    if (isWeakEngine(syncer.engine)) {
+      await dialog.showMessageBox(
+        t('This engine plays below full strength and can’t be the analyzer.'),
+        'warning',
+      )
+      return
+    }
 
     if (
       setting
@@ -3087,6 +3180,7 @@ class Sabaki extends EventEmitter {
           label: t('Set as &Analyzer'),
           type: 'checkbox',
           checked: this.state.analyzingEngineSyncerId === syncerId,
+          enabled: !isWeakEngine(syncer.engine),
           click: () => {
             if (this.state.analyzingEngineSyncerId === syncerId) {
               this.stopAnalysis()
@@ -3099,6 +3193,7 @@ class Sabaki extends EventEmitter {
           label: t('Set as &Black Player'),
           type: 'checkbox',
           checked: this.state.blackEngineSyncerId === syncerId,
+          enabled: syncer.engine.katago?.role !== 'analysis',
           click: () => {
             this.setState((state) => ({
               blackEngineSyncerId:
@@ -3110,6 +3205,7 @@ class Sabaki extends EventEmitter {
           label: t('Set as &White Player'),
           type: 'checkbox',
           checked: this.state.whiteEngineSyncerId === syncerId,
+          enabled: syncer.engine.katago?.role !== 'analysis',
           click: () => {
             this.setState((state) => ({
               whiteEngineSyncerId:

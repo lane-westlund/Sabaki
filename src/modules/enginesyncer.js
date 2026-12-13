@@ -89,7 +89,9 @@ export default class EngineSyncer extends EventEmitter {
                 this.controller.sendCommand(Command.fromString(command)),
               )
           : []),
-      ]).catch(noop)
+      ])
+        .catch(noop)
+        .then(() => this.emit('ready'))
     })
 
     this.controller.on('stopped', () => {

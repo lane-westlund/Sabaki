@@ -7,6 +7,23 @@ then acts as a graphical UI for any Go software that supports
 Most of the Go engines support optional parameters to tune their capacities.
 List of this parameters can be found in engine documentation.
 
+## KataGo
+
+Sabaki can set up KataGo for you in _Preferences → KataGo_:
+
+1. Download a program (or choose your own KataGo, e.g. installed with
+   `brew install katago` on macOS) and the networks you want. The human-like
+   network is needed for human-like opponents.
+2. Pick the network of the analysis engine. It is used for all games.
+3. In the _Engines_ tab, press _Add KataGo_ and choose a human-like opponent of
+   a given rank or era, or a full strength one.
+
+Attach the new engine like any other and assign it to Black or White. Sabaki
+attaches the analysis engine along with it. Weakened engines can't be used as
+analyzer.
+
+## Other Engines
+
 - [**Leela Zero**](http://zero.sjeng.org/): Download the latest appropriate
   version for you system (binary and source code available). Then get a network
   hash file, likely the [best network](http://zero.sjeng.org/best-network) is

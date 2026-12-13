@@ -17,6 +17,10 @@ import {
 } from '../../modules/helper.js'
 import * as gtplogger from '../../modules/gtplogger.js'
 import Drawer from './Drawer.js'
+import KataGoTab from './KataGoTab.js'
+import KataGoEngineItem from './KataGoEngineItem.js'
+import * as katagoApp from '../../modules/katago/index.js'
+import {defaultChoices, getDefaultName} from '../../modules/katago/engines.js'
 
 const setting = {
   get: (key) => window.sabaki.setting.get(key),
@@ -621,10 +625,18 @@ class EngineItem extends Component {
     super()
 
     this.handleChange = (evt) => {
-      let {id, name, path, args, commands, onChange = noop} = this.props
+      let {id, name, path, args, commands, katago, onChange = noop} = this.props
       let element = evt.currentTarget
 
-      onChange({id, name, path, args, commands, [element.name]: element.value})
+      onChange({
+        id,
+        name,
+        path,
+        args,
+        commands,
+        katago,
+        [element.name]: element.value,
+      })
     }
 
     this.handleBrowseButtonClick = async () => {
@@ -634,8 +646,8 @@ class EngineItem extends Component {
       })
       if (!result || result.length === 0) return
 
-      let {id, name, args, commands, onChange = noop} = this.props
-      onChange({id, name, args, commands, path: result[0]})
+      let {id, name, args, commands, katago, onChange = noop} = this.props
+      onChange({id, name, args, commands, katago, path: result[0]})
     }
 
     this.handleRemoveButtonClick = () => {
@@ -726,11 +738,31 @@ class EnginesTab extends Component {
   constructor() {
     super()
 
-    this.handleItemChange = ({id, name, path, args, commands}) => {
+    this.handleItemChange = ({id, name, path, args, commands, katago}) => {
       let engines = this.props.engines.slice()
 
-      engines[id] = {name, path, args, commands}
+      engines[id] = {name, path, args, commands, katago}
       setting.set('engines.list', engines)
+    }
+
+    this.handleKataGoChange = (id, engine) => {
+      let engines = this.props.engines.slice()
+
+      engines[id] = engine
+      setting.set('engines.list', engines)
+    }
+
+    this.handleAddKataGoClick = () => {
+      let choices = {...defaultChoices, role: 'opponent'}
+      let engine = katagoApp.updateEngine({
+        name: getDefaultName(choices),
+        path: '',
+        args: '',
+        katago: choices,
+      })
+
+      setting.set('engines.list', [engine, ...this.props.engines])
+      this.element.querySelector('.engines-list').scrollTop = 0
     }
 
     this.handleItemRemove = ({id}) => {
@@ -753,6 +785,11 @@ class EnginesTab extends Component {
   }
 
   render({engines}) {
+    // Without a human-like network, new KataGo engines can still be changed to
+    // full strength
+    let hasKataGo =
+      katagoApp.getOpponentEngine('', {...defaultChoices, type: 'full'}) != null
+
     return h(
       'div',
       {ref: (el) => (this.element = el), class: 'engines'},
@@ -779,15 +816,19 @@ class EnginesTab extends Component {
         h(
           'ul',
           {},
-          engines.map(({name, path, args, commands}, id) =>
-            h(EngineItem, {
+          engines.map(({name, path, args, commands, katago}, id) =>
+            h(katago?.type != null ? KataGoEngineItem : EngineItem, {
               id,
               name,
               path,
               args,
               commands,
+              katago,
 
-              onChange: this.handleItemChange,
+              onChange:
+                katago?.type != null
+                  ? this.handleKataGoChange
+                  : this.handleItemChange,
               onRemove: this.handleItemRemove,
             }),
           ),
@@ -802,6 +843,18 @@ class EnginesTab extends Component {
           {type: 'button', onClick: this.handleAddButtonClick},
           t('Add'),
         ),
+        ' ',
+        h(
+          'button',
+          {
+            type: 'button',
+            disabled: !hasKataGo,
+            onClick: this.handleAddKataGoClick,
+          },
+          t('Add KataGo'),
+        ),
+        !hasKataGo &&
+          h('span', {}, ' ', t('Set up KataGo in the KataGo tab first.')),
       ),
     )
   }
@@ -817,7 +870,7 @@ export default class PreferencesDrawer extends Component {
     }
 
     this.handleTabClick = (evt) => {
-      let tabs = ['general', 'themes', 'engines']
+      let tabs = ['general', 'themes', 'engines', 'katago']
       let tab = tabs.find((x) => evt.currentTarget.classList.contains(x))
 
       sabaki.setState({preferencesTab: tab})
@@ -898,6 +951,15 @@ export default class PreferencesDrawer extends Component {
 
           h('a', {href: '#'}, t('Engines')),
         ),
+        h(
+          'li',
+          {
+            class: classNames({katago: true, current: tab === 'katago'}),
+            onClick: this.handleTabClick,
+          },
+
+          h('a', {href: '#'}, 'KataGo'),
+        ),
       ),
 
       h(
@@ -906,6 +968,7 @@ export default class PreferencesDrawer extends Component {
         h(GeneralTab, {graphGridSize}),
         h(ThemesTab),
         h(EnginesTab, {engines}),
+        h(KataGoTab, {active: show && tab === 'katago'}),
 
         h(
           'p',

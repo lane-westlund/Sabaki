@@ -1006,6 +1006,115 @@ header {
     margin-left: 10px;
 }
 
+#preferences form.katago > div.katago {
+    display: block;
+    padding-top: .25em;
+  }
+  #preferences .katago-content {
+    height: 335px;
+    overflow: auto;
+  }
+  #preferences .katago h3 {
+    margin: 0 0 .25em;
+    font-size: .8em;
+    font-weight: normal;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    opacity: .8;
+  }
+  #preferences .katago-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 38em));
+    gap: .15em 2em;
+    margin: 0 0 .4em;
+    list-style: none;
+  }
+  #preferences .katago-grid.programs {
+    grid-template-rows: repeat(3, auto);
+    grid-auto-flow: column;
+  }
+  #preferences .katago-grid li {
+    display: grid;
+    grid-template-columns: minmax(0, 23em) 7em 7em;
+    align-items: center;
+    gap: .5em;
+    margin: 0;
+  }
+  #preferences .katago-grid .text * {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  #preferences .katago-grid label {
+    display: block;
+  }
+  #preferences .katago-grid .text {
+    line-height: 1.25;
+  }
+  #preferences .katago-grid button {
+    padding-top: .2em;
+    padding-bottom: .2em;
+  }
+  /* Divides the sections */
+  #preferences .katago-grid + h3,
+  #preferences .katago-grid + .analysis {
+    border-top: 1px solid rgba(255, 255, 255, .2);
+    padding-top: .5em;
+  }
+  #preferences .katago-grid .slot > * {
+    width: 100%;
+  }
+  #preferences .katago-grid .info,
+  #preferences .katago-grid .older label {
+    font-size: .85em;
+    opacity: .6;
+  }
+  #preferences .katago-grid .error {
+    font-size: .85em;
+    color: #ff8080;
+  }
+  #preferences .katago .analysis {
+    display: flex;
+    align-items: center;
+    gap: 1em;
+  }
+  #preferences .katago .analysis h3 {
+    margin: 0;
+  }
+  #preferences .katago .analysis select {
+    min-width: 0;
+    max-width: 34em;
+  }
+  @media (max-width: 800px) {
+    #preferences .katago-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #preferences .katago-grid.programs {
+      grid-template-rows: none;
+      grid-auto-flow: row;
+    }
+}
+
+#preferences .katago-engine p {
+    display: flex;
+    align-items: center;
+    gap: .75em;
+    margin-top: .25em;
+  }
+  #preferences .katago-engine label {
+    width: 6em;
+  }
+  #preferences .katago-engine select {
+    max-width: 28em;
+  }
+  #preferences .katago-engine input[type="number"] {
+    width: 6em;
+  }
+  #preferences .katago-engine .error {
+    color: #ff8080;
+    white-space: pre-wrap;
+}
+
 #cleanmarkup form {
     overflow: hidden;
   }
