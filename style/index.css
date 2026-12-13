@@ -1083,6 +1083,15 @@ header {
     min-width: 0;
     max-width: 40em;
   }
+  #preferences .engines .analyzer select.limit {
+    flex: none;
+  }
+  #preferences .engines .analyzer input {
+    width: 6em;
+  }
+  #preferences .engines .analyzer label {
+    white-space: nowrap;
+  }
   @media (max-width: 800px) {
     #preferences .katago-grid {
       grid-template-columns: minmax(0, 1fr);

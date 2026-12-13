@@ -102,6 +102,8 @@ export default class EngineSyncer extends EventEmitter {
     this.controller.on(
       'command-sent',
       async ({command, subscribe, getResponse}) => {
+        this._lastCommand = command
+
         if (
           command.name.match(/^(lz-)?(genmove_)?analyze$/) != null ||
           command.args.length > 0
@@ -117,7 +119,13 @@ export default class EngineSyncer extends EventEmitter {
             ? 'float'
             : 'integer'
 
-          subscribe(({line}) => {
+          let limit = /^(lz-|kata-)?analyze$/.test(command.name)
+            ? this.createAnalysisLimit(command)
+            : null
+
+          subscribe(({line, end}) => {
+            if (end && limit != null) limit.clear()
+
             // Parse analysis info
 
             if (line.startsWith('info ')) {
@@ -136,6 +144,8 @@ export default class EngineSyncer extends EventEmitter {
                   ),
                 ),
               }
+
+              if (limit != null) limit.check(variations)
             } else if (line.startsWith('play ')) {
               sign = -sign
 
@@ -172,6 +182,46 @@ export default class EngineSyncer extends EventEmitter {
         this.busy = this.controller.busy
         this.suspended = this.controller.process == null
       })
+    }
+  }
+
+  // Stops the analysis started by `command` once it has taken the configured
+  // time or visits, keeping its result
+  createAnalysisLimit(command) {
+    let type = setting.get('engines.analysis_limit')
+    let expired = false
+    let answered = false
+    let timeout = null
+
+    let stop = () => {
+      clearTimeout(timeout)
+      // Another command has ended the analysis already
+      if (this._lastCommand === command) this.sendAbort()
+    }
+
+    if (type === 'time') {
+      timeout = setTimeout(
+        () => {
+          // A slow engine still gets to report once
+          if (answered) stop()
+          else expired = true
+        },
+        setting.get('engines.analysis_max_time') * 1000,
+      )
+    }
+
+    return {
+      check: (variations) => {
+        answered = true
+
+        let visits = variations.reduce((sum, x) => sum + (x.visits || 0), 0)
+        let enough =
+          type === 'visits' &&
+          visits >= setting.get('engines.analysis_max_visits')
+
+        if (expired || enough) stop()
+      },
+      clear: () => clearTimeout(timeout),
     }
   }
 

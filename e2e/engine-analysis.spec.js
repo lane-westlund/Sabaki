@@ -145,4 +145,43 @@ test.describe('Engine Analysis Integration', () => {
       )
     }
   })
+
+  test('a visit limit stops the analysis and keeps its result', async ({
+    page,
+  }) => {
+    await loadSgfAndWait(page, SGF)
+    await page.evaluate(() =>
+      window.sabaki.setting.set('engines.analysis_limit', 'visits'),
+    )
+    await page.evaluate(() =>
+      window.sabaki.setting.set('engines.analysis_max_visits', 1),
+    )
+
+    const [syncerId] = await attachAndWaitForEngines(page, [
+      {
+        name: 'ReplayEngine',
+        path: process.execPath,
+        args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --analyze-command kata-analyze`,
+      },
+    ])
+
+    try {
+      await page.evaluate((id) => window.__sabaki.startAnalysis(id), syncerId)
+
+      await page.waitForFunction(
+        (id) => {
+          const s = window.__sabaki
+          const syncer = s.state.attachedEngineSyncers.find((x) => x.id === id)
+          return syncer.analysis != null && !syncer.busy
+        },
+        syncerId,
+        {timeout: 15000},
+      )
+    } finally {
+      await page.evaluate(() =>
+        window.sabaki.setting.set('engines.analysis_limit', 'none'),
+      )
+      await detachAndWait(page, [syncerId])
+    }
+  })
 })

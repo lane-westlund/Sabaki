@@ -7,6 +7,12 @@ then acts as a graphical UI for any Go software that supports
 Most of the Go engines support optional parameters to tune their capacities.
 List of this parameters can be found in engine documentation.
 
+## Analysis limit
+
+Analysis of a position goes on until you leave it. To save processor time, set
+_Limit analysis by_ in the _Engines_ preferences to a time or a number of
+visits.
+
 ## KataGo
 
 Sabaki can set up KataGo for you in _Preferences → KataGo_:

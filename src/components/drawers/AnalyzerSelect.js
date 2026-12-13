@@ -34,6 +34,61 @@ export default class AnalyzerSelect extends Component {
       this.forceUpdate()
       sabaki.changeAnalyzer()
     }
+
+    this.handleLimitChange = (evt) => {
+      let {name, value, type} = evt.currentTarget
+
+      if (type === 'number') {
+        value = Math.max(1, Math.round(+value) || setting.get(name))
+        evt.currentTarget.value = value
+      }
+
+      setting.set(name, value)
+      this.forceUpdate()
+
+      // Analyze the current position again under the new limit
+      if (sabaki.state.analyzingEngineSyncerId != null) {
+        sabaki.analyzeMove(sabaki.state.treePosition)
+      }
+    }
+  }
+
+  renderLimit() {
+    let type = setting.get('engines.analysis_limit')
+    let key =
+      type === 'time'
+        ? 'engines.analysis_max_time'
+        : 'engines.analysis_max_visits'
+
+    return [
+      h('label', {for: 'analysis-limit'}, t('Limit analysis by')),
+      h(
+        'select',
+        {
+          id: 'analysis-limit',
+          class: 'limit',
+          name: 'engines.analysis_limit',
+          value: type,
+          onChange: this.handleLimitChange,
+        },
+        [
+          ['none', t('No limit')],
+          ['time', t('Time')],
+          ['visits', t('Visits')],
+        ].map(([value, text]) =>
+          h('option', {value, selected: value === type}, text),
+        ),
+      ),
+      type !== 'none' &&
+        h('input', {
+          type: 'number',
+          name: key,
+          min: 1,
+          value: setting.get(key),
+          onChange: this.handleLimitChange,
+        }),
+      type === 'time' && h('span', {}, t('seconds')),
+    ]
   }
 
   render({engines}) {
@@ -69,6 +124,7 @@ export default class AnalyzerSelect extends Component {
           h('option', {value: key, selected: key === value}, text),
         ),
       ),
+      this.renderLimit(),
     )
   }
 }
