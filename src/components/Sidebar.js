@@ -14,7 +14,6 @@ const setting = {
 
 const propertiesMinHeight = setting.get('view.properties_minheight')
 const winrateGraphMinHeight = setting.get('view.winrategraph_minheight')
-const winrateGraphMaxHeight = setting.get('view.winrategraph_maxheight')
 
 export default class Sidebar extends Component {
   constructor(props) {
@@ -58,10 +57,7 @@ export default class Sidebar extends Component {
     }
 
     this.handleWinrateGraphSplitChange = ({sideSize}) => {
-      sideSize = Math.min(
-        Math.max(winrateGraphMinHeight, sideSize),
-        winrateGraphMaxHeight,
-      )
+      sideSize = Math.max(winrateGraphMinHeight, sideSize)
 
       this.setState({winrateGraphHeight: sideSize})
     }

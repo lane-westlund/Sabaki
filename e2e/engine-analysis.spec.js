@@ -274,4 +274,80 @@ test.describe('Engine Analysis Integration', () => {
       )
     }
   })
+
+  test.describe('turning analysis off during full game analysis', () => {
+    const analyzer = {
+      name: 'ReplayEngine',
+      path: process.execPath,
+      args: `"${REPLAY_ENGINE}" --transcript "${TRANSCRIPT}" --analyze-command kata-analyze`,
+    }
+
+    const configure = (page, visits) =>
+      page.evaluate(
+        async ([engine, maxVisits]) => {
+          let {setting} = window.sabaki
+
+          await setting.set('engines.list', [engine])
+          await setting.set('engines.analyzer', engine.name)
+          await setting.set('engines.analysis_limit', 'visits')
+          await setting.set('engines.analysis_max_visits', maxVisits)
+        },
+        [analyzer, visits],
+      )
+
+    const state = (page) =>
+      page.evaluate(() => {
+        let s = window.__sabaki
+        let syncer = s.state.attachedEngineSyncers[0]
+
+        return {
+          full: s.state.fullGameAnalysis,
+          analyzer: s.state.analyzingEngineSyncerId,
+          busy: syncer == null ? null : syncer.busy,
+        }
+      })
+
+    test('stops the engine in the middle of a position', async ({page}) => {
+      await loadSgfAndWait(page, SGF)
+      await configure(page, 1e9)
+
+      await page.evaluate(() => {
+        window.__sabaki.setAnalysisMode('full')
+      })
+      await page.waitForFunction(
+        () => {
+          let syncer = window.__sabaki.state.attachedEngineSyncers[0]
+          return syncer != null && syncer.analysis != null && syncer.busy
+        },
+        null,
+        {timeout: 15000},
+      )
+
+      await page.evaluate(() => window.__sabaki.setAnalysisMode('off'))
+      await page.waitForTimeout(1500)
+
+      expect(await state(page)).toEqual({
+        full: null,
+        analyzer: null,
+        busy: false,
+      })
+    })
+
+    test('stays off when pressed while the engine starts', async ({page}) => {
+      await loadSgfAndWait(page, SGF)
+      await configure(page, 1)
+
+      await page.evaluate(() => {
+        window.__sabaki.setAnalysisMode('full')
+        window.__sabaki.setAnalysisMode('off')
+      })
+      await page.waitForTimeout(2500)
+
+      expect(await state(page)).toEqual({
+        full: null,
+        analyzer: null,
+        busy: false,
+      })
+    })
+  })
 })

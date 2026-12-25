@@ -214,7 +214,6 @@ let defaults = {
   'view.winrategraph_blunderthreshold_scorelead': 2,
   'view.winrategraph_height': 90,
   'view.winrategraph_minheight': 30,
-  'view.winrategraph_maxheight': 250,
   'view.winrategraph_invert': false,
   'infooverlay.duration': 2000,
   'katago.analysis_network': null,

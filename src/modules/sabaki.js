@@ -2027,6 +2027,8 @@ class Sabaki extends EventEmitter {
   // needed.
   async attachAnalyzer() {
     let t = i18n.context('sabaki.engine')
+    // Analysis turned off while the engine starts up must stay off
+    let stops = this.analysisStops
     let engine = this.getConfiguredAnalyzer()
 
     if (engine == null) {
@@ -2055,7 +2057,10 @@ class Sabaki extends EventEmitter {
     else if (syncer.suspended) syncer.start()
 
     let start = async () => {
-      if (this.state.analyzingEngineSyncerId == null) {
+      if (
+        this.analysisStops === stops &&
+        this.state.analyzingEngineSyncerId == null
+      ) {
         await this.startAnalysis(syncer.id)
       }
     }
@@ -2533,6 +2538,9 @@ class Sabaki extends EventEmitter {
     let synced = await this.syncEngine(syncer.id, treePosition)
     if (!synced) return
 
+    // Analysis has been turned off, or moved to another engine, meanwhile
+    if (this.inferredState.analyzingEngineSyncer !== syncer) return false
+
     let commandName = setting
       .get('engines.analyze_commands')
       .find((x) => syncer.commands.includes(x))
@@ -2596,6 +2604,8 @@ class Sabaki extends EventEmitter {
   }
 
   stopAnalysis() {
+    this.analysisStops = (this.analysisStops || 0) + 1
+
     let syncer = this.inferredState.analyzingEngineSyncer
 
     if (syncer != null) {
