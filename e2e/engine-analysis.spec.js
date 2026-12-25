@@ -204,7 +204,10 @@ test.describe('Engine Analysis Integration', () => {
     )
 
     // Without a limit it refuses to start
-    await page.evaluate(() => window.__sabaki.setAnalysisMode('full'))
+    await page.evaluate(async () => {
+      await window.sabaki.setting.set('engines.analysis_limit', 'none')
+      await window.__sabaki.setAnalysisMode('full')
+    })
     expect(
       await page.evaluate(() => [
         window.__sabaki.state.fullGameAnalysis,

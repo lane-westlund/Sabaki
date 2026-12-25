@@ -119,7 +119,7 @@ let defaults = {
   'edit.show_removeothervariations_warning': true,
   'engines.list': [],
   'engines.analyzer': null,
-  'engines.analysis_limit': 'none',
+  'engines.analysis_limit': 'visits',
   'engines.analysis_max_time': 15,
   'engines.analysis_max_visits': 500,
   'engines.analyze_commands': ['analyze', 'kata-analyze', 'lz-analyze'],

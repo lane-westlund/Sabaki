@@ -9,9 +9,9 @@ List of this parameters can be found in engine documentation.
 
 ## Analysis limit
 
-Analysis of a position goes on until you leave it. To save processor time, set
-_Limit analysis by_ in the _Engines_ preferences to a time or a number of
-visits.
+By default, analysis of a position stops after 500 visits. Change _Limit
+analysis by_ in the _Engines_ preferences to a time or another number of visits,
+or to _No limit_ to analyze until you leave the position.
 
 ## Full game analysis
 
